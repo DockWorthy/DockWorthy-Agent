@@ -366,7 +366,7 @@ func (a *agent) heartbeat(ctx context.Context) {
 		}
 		hb.Containers = append(hb.Containers, protocol.Container{
 			ID: shortID(c.ID), Name: name, Image: c.Image,
-			ImageDigest: a.docker.digest(ctx, c.ImageID), State: c.State,
+			ImageDigest: a.docker.digest(ctx, c.ImageID), State: c.State, Status: c.Status,
 		})
 	}
 	if _, err := a.post(ctx, "/v1/ingest/heartbeat", hb); err != nil {

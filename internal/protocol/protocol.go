@@ -9,6 +9,7 @@ type Container struct {
 	Image       string `json:"image"`
 	ImageDigest string `json:"image_digest,omitempty"`
 	State       string `json:"state"`
+	Status      string `json:"status,omitempty"` // Docker\'s own wording, e.g. "Up 3 days (healthy)"
 	StartedAt   string `json:"started_at,omitempty"`
 }
 
