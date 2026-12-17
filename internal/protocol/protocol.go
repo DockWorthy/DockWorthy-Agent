@@ -26,6 +26,9 @@ const (
 	ReasonOOM       = "oom"
 	ReasonUnhealthy = "unhealthy"
 	ReasonCrashLoop = "crash_loop"
+	// Follow-ups on a problem that was already alerted.
+	ReasonUnresolved = "unresolved"
+	ReasonRecovered  = "recovered"
 )
 
 type Event struct {
@@ -37,5 +40,6 @@ type Event struct {
 	FinishedAt string            `json:"finished_at,omitempty"`
 	Labels     map[string]string `json:"labels,omitempty"`
 	Repeats    int               `json:"repeats,omitempty"`
+	Since      *time.Time        `json:"since,omitempty"` // when the problem started
 	Logs       string            `json:"logs,omitempty"`
 }

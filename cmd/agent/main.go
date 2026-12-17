@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -32,7 +33,8 @@ var labelKeys = []string{
 type agent struct {
 	docker   *docker
 	detector *detector
-	cooldown *cooldown
+	tracker  *tracker
+	state    string // file that open problems are saved in
 	queue    chan protocol.Event
 	client   *http.Client
 	api      string
@@ -49,13 +51,22 @@ func env(key, def string) string {
 	return def
 }
 
+func duration(key string, def time.Duration) time.Duration {
+	d, err := time.ParseDuration(env(key, def.String()))
+	if err != nil || d <= 0 {
+		log.Fatalf("%s must be a duration such as 24h", key)
+	}
+	return d
+}
+
 func main() {
 	hostname, _ := os.Hostname()
 	socket := strings.TrimPrefix(env("DOCKER_HOST", "/var/run/docker.sock"), "unix://")
 	a := &agent{
 		docker:   newDocker(socket),
 		detector: newDetector(),
-		cooldown: newCooldown(15 * time.Minute),
+		tracker:  newTracker(duration("DW_REMINDER_INTERVAL", 24*time.Hour), duration("DW_RECOVERED_AFTER", 10*time.Minute)),
+		state:    env("DW_STATE_FILE", "/data/state.json"),
 		queue:    make(chan protocol.Event, queueSize),
 		client:   &http.Client{Timeout: 15 * time.Second},
 		api:      strings.TrimRight(env("DW_API_URL", "https://api.dockworthy.dev"), "/"),
@@ -70,6 +81,10 @@ func main() {
 	// The token and logs must not cross a network unencrypted.
 	if !strings.HasPrefix(a.api, "https://") && os.Getenv("DW_ALLOW_HTTP") != "1" {
 		log.Fatal("DW_API_URL must use https (set DW_ALLOW_HTTP=1 for local testing only)")
+	}
+
+	if err := a.tracker.load(a.state); err != nil {
+		log.Printf("load state: %v", err)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
@@ -120,15 +135,24 @@ func (a *agent) watch(ctx context.Context) {
 	a.scan(ctx)
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
+	review := time.NewTicker(15 * time.Second)
+	defer review.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case e := <-events:
 			at := time.Unix(0, e.TimeNano)
+			// Docker sends "stop" only when someone asked for it.
+			if e.Action == "stop" {
+				a.tracker.stopped(e.Actor.Attributes["name"], at)
+				a.save()
+			}
 			if in := a.detector.handle(e.Action, e.Actor.ID, e.Actor.Attributes, at); in != nil {
 				a.report(ctx, in)
 			}
+		case now := <-review.C:
+			a.review(ctx, now)
 		case now := <-tick.C:
 			for _, in := range a.detector.flush(now) {
 				a.report(ctx, in)
@@ -160,26 +184,69 @@ func (a *agent) scan(ctx context.Context) {
 	}
 }
 
-// report gathers details for an incident and queues it.
+// report alerts on an incident unless the container already has an open problem.
 func (a *agent) report(ctx context.Context, in *incident) {
 	c, err := a.docker.inspect(ctx, in.ID)
 	if err != nil {
 		log.Printf("inspect %s: %v (removed containers can't be reported)", shortID(in.ID), err)
 		return
 	}
-	send, repeats := a.cooldown.allow(fmt.Sprintf("%s|%s|%d", c.Name, in.Reason, in.ExitCode), in.At)
+	send := a.tracker.failed(strings.TrimPrefix(c.Name, "/"), in)
+	a.save()
 	if !send {
 		return
 	}
+	ev := a.event(ctx, c, in.Reason, true)
+	ev.Time, ev.ExitCode, ev.OOMKilled = in.At.UTC(), in.ExitCode, in.OOM || c.State.OOMKilled
+	a.enqueue(ev)
+}
+
+// review sends reminders for problems that persist and notes those that cleared.
+func (a *agent) review(ctx context.Context, now time.Time) {
+	for name, p := range a.tracker.open {
+		c, err := a.docker.inspect(ctx, name)
+		if errors.Is(err, errNotFound) {
+			// Removed. Allow time for a redeploy to recreate it.
+			if now.Sub(p.Last) >= a.tracker.quiet {
+				delete(a.tracker.open, name)
+				a.save()
+			}
+			continue
+		}
+		if err != nil {
+			log.Printf("review %s: %v", name, err)
+			continue
+		}
+		started, _ := time.Parse(time.RFC3339Nano, c.State.StartedAt)
+		health := c.State.Health.Status
+		healthy := c.State.Status == "running" && health != "unhealthy" && health != "starting" &&
+			now.Sub(started) >= a.tracker.quiet
+		reason, was := a.tracker.check(name, healthy, now)
+		if reason == "" {
+			continue
+		}
+		a.save()
+		ev := a.event(ctx, c, reason, reason == protocol.ReasonUnresolved)
+		since := was.First.UTC()
+		ev.Time, ev.Since, ev.Repeats = now.UTC(), &since, was.Repeats
+		ev.ExitCode, ev.OOMKilled = was.ExitCode, was.OOM
+		a.enqueue(ev)
+	}
+}
+
+func (a *agent) save() {
+	if err := a.tracker.save(a.state); err != nil {
+		log.Printf("save state: %v (alerts may repeat after a restart)", err)
+	}
+}
+
+// event gathers the details of a container.
+func (a *agent) event(ctx context.Context, c inspected, reason string, withLogs bool) protocol.Event {
 	ev := protocol.Event{
-		Time:       in.At.UTC(),
-		Reason:     in.Reason,
+		Reason:     reason,
 		Container:  a.docker.summary(ctx, c),
-		ExitCode:   in.ExitCode,
-		OOMKilled:  in.OOM || c.State.OOMKilled,
 		FinishedAt: c.State.FinishedAt,
 		Labels:     map[string]string{},
-		Repeats:    repeats,
 	}
 	// Other labels can hold secrets, so only these are sent.
 	for _, k := range labelKeys {
@@ -187,8 +254,8 @@ func (a *agent) report(ctx context.Context, in *incident) {
 			ev.Labels[k] = v
 		}
 	}
-	if a.logLines > 0 {
-		logs, err := a.docker.logs(ctx, in.ID, c.Config.Tty, a.logLines)
+	if withLogs && a.logLines > 0 {
+		logs, err := a.docker.logs(ctx, c.ID, c.Config.Tty, a.logLines)
 		if err != nil {
 			log.Printf("logs %s: %v", ev.Container.Name, err)
 		}
@@ -198,6 +265,10 @@ func (a *agent) report(ctx context.Context, in *incident) {
 		}
 		ev.Logs = logs
 	}
+	return ev
+}
+
+func (a *agent) enqueue(ev protocol.Event) {
 	log.Printf("incident: %s %s (exit %d)", ev.Container.Name, ev.Reason, ev.ExitCode)
 	for {
 		select {

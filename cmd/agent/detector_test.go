@@ -68,14 +68,3 @@ func TestCrashLoop(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
-
-func TestCooldown(t *testing.T) {
-	c := newCooldown(15 * time.Minute)
-	c.allow("k", t0)
-	if ok, _ := c.allow("k", t0.Add(time.Minute)); ok {
-		t.Error("repeat was sent")
-	}
-	if ok, n := c.allow("k", t0.Add(16*time.Minute)); !ok || n != 1 {
-		t.Errorf("ok=%v repeats=%d", ok, n)
-	}
-}

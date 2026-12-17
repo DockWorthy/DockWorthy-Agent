@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -16,6 +17,8 @@ import (
 )
 
 const maxLogBytes = 64 * 1024
+
+var errNotFound = errors.New("not found")
 
 // docker is a small read-only client for the Engine API (Docker or Podman).
 // It only ever sends GET requests.
@@ -40,6 +43,9 @@ func (d *docker) get(ctx context.Context, path string) (io.ReadCloser, error) {
 	}
 	if res.StatusCode != http.StatusOK {
 		res.Body.Close()
+		if res.StatusCode == http.StatusNotFound {
+			return nil, errNotFound
+		}
 		return nil, fmt.Errorf("docker %s: %s", path, res.Status)
 	}
 	return res.Body, nil
@@ -79,6 +85,7 @@ type inspected struct {
 	}
 	State struct {
 		Status     string
+		Health     struct{ Status string }
 		ExitCode   int
 		OOMKilled  bool
 		StartedAt  string

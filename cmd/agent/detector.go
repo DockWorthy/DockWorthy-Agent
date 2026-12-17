@@ -107,25 +107,3 @@ func (d *detector) flush(now time.Time) []*incident {
 	}
 	return out
 }
-
-// cooldown suppresses repeats of the same alert and counts them.
-type cooldown struct {
-	period  time.Duration
-	last    map[string]time.Time
-	skipped map[string]int
-}
-
-func newCooldown(p time.Duration) *cooldown {
-	return &cooldown{p, map[string]time.Time{}, map[string]int{}}
-}
-
-// allow reports whether to send, and how many repeats were suppressed since the last send.
-func (c *cooldown) allow(key string, at time.Time) (bool, int) {
-	if t, ok := c.last[key]; ok && at.Sub(t) < c.period {
-		c.skipped[key]++
-		return false, 0
-	}
-	n := c.skipped[key]
-	c.last[key], c.skipped[key] = at, 0
-	return true, n
-}
