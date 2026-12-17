@@ -17,6 +17,8 @@ var rules = []struct {
 	{regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b`), mask},
 	{regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}`), mask},
 	{regexp.MustCompile(`(discord(?:app)?\.com/api/webhooks/|hooks\.slack\.com/services/)\S+`), "${1}" + mask},
+	// Teams workflow webhooks carry their key in the query string.
+	{regexp.MustCompile(`(logic\.azure\.com|powerplatform\.com)(:443)?/\S+`), "${1}/" + mask},
 	// user:password@host in connection strings.
 	{regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://[^\s:/@]*:)[^\s/]+@`), "${1}" + mask + "@"},
 	// PASSWORD=..., "api_key": "...", AWS_SECRET_ACCESS_KEY: ... and similar.

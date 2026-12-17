@@ -17,6 +17,7 @@ func TestString(t *testing.T) {
 		"AWS_SECRET_ACCESS_KEY=" + s,
 		"dsn postgres://app:" + s + "@db:5432/x",
 		"https://discord.com/api/webhooks/1/" + s,
+		"https://x.logic.azure.com:443/workflows/1?sig=" + s,
 		"-----BEGIN RSA PRIVATE KEY-----\n" + s + "\n-----END RSA PRIVATE KEY-----",
 	} {
 		if out := String(in); strings.Contains(out, s) {
