@@ -202,6 +202,11 @@ func (a *agent) report(ctx context.Context, in *incident) {
 	}
 	ev := a.event(ctx, c, in.Reason, true)
 	ev.Time, ev.ExitCode, ev.OOMKilled = in.At.UTC(), in.ExitCode, in.OOM || c.State.OOMKilled
+	// A loop is the same problem going on, so say when it began.
+	if p := a.tracker.open[strings.TrimPrefix(c.Name, "/")]; in.Reason == protocol.ReasonCrashLoop && p != nil && p.First.Before(in.At) {
+		since := p.First.UTC()
+		ev.Since = &since
+	}
 	a.enqueue(ev)
 }
 
