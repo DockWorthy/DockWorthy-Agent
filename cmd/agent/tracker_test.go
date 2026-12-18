@@ -88,3 +88,13 @@ func TestStateSurvivesRestart(t *testing.T) {
 		t.Fatal("alerted again after restart")
 	}
 }
+
+func TestIgnoreLabel(t *testing.T) {
+	for v, want := range map[string]bool{"true": true, "1": true, " TRUE ": true, "false": false, "": false, "yes please": false} {
+		var c inspected
+		c.Config.Labels = map[string]string{ignoreLabel: v}
+		if ignored(c) != want {
+			t.Errorf("%q: got %v", v, !want)
+		}
+	}
+}

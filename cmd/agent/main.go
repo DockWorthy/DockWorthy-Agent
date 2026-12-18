@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -191,6 +192,9 @@ func (a *agent) report(ctx context.Context, in *incident) {
 		log.Printf("inspect %s: %v (removed containers can't be reported)", shortID(in.ID), err)
 		return
 	}
+	if ignored(c) {
+		return
+	}
 	send := a.tracker.failed(strings.TrimPrefix(c.Name, "/"), in)
 	a.save()
 	if !send {
@@ -232,6 +236,14 @@ func (a *agent) review(ctx context.Context, now time.Time) {
 		ev.ExitCode, ev.OOMKilled = was.ExitCode, was.OOM
 		a.enqueue(ev)
 	}
+}
+
+// ignoreLabel opts a container out of monitoring, for one-off jobs and tests.
+const ignoreLabel = "dockworthy.ignore"
+
+func ignored(c inspected) bool {
+	v, _ := strconv.ParseBool(strings.TrimSpace(c.Config.Labels[ignoreLabel]))
+	return v
 }
 
 func (a *agent) save() {
