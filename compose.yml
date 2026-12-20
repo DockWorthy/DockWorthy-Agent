@@ -1,0 +1,25 @@
+# Builds and runs the agent from this source. To run the published image
+# instead, replace build: with image: ghcr.io/dockworthy/dockworthy-agent:latest
+services:
+  dockworthy-agent:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    environment:
+      DW_API_URL: ${DW_API_URL:-https://api.dockworthy.dev}
+      DW_HOST_TOKEN: ${DW_HOST_TOKEN:?set DW_HOST_TOKEN}
+      DW_HOST_NAME: ${DW_HOST_NAME:?set DW_HOST_NAME}
+    volumes:
+      # :ro does not limit what the Docker API allows. See README.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - dockworthy_state:/data
+    logging:
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  dockworthy_state:

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"dockworthy/internal/protocol"
+	"github.com/dockworthy/dockworthy-agent/internal/protocol"
 )
 
 func failure(reason string, at time.Time) *incident {

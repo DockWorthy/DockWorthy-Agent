@@ -1,0 +1,72 @@
+# Publishes ghcr.io/dockworthy/dockworthy-agent for amd64 and arm64, signed
+# with Sigstore's keyless signing so anyone can check it was built here.
+#
+# Optional: a DEPLOY_DISPATCH_TOKEN secret (a fine-grained token with Contents
+# read and write on DockWorthy/DockWorthy-API) lets this tell that repository's
+# Deploy workflow to roll the new image out to DockWorthy's own box.
+name: Image
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - LICENSE
+      - compose.yml
+      - .github/workflows/test.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write # keyless signing
+
+concurrency:
+  group: image
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: sigstore/cosign-installer@v4.1.4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/dockworthy/dockworthy-agent
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=
+          labels: |
+            org.opencontainers.image.title=DockWorthy agent
+            org.opencontainers.image.description=Watches Docker containers and reports crashes to DockWorthy
+            org.opencontainers.image.licenses=Elastic-2.0
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Sign the image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "ghcr.io/dockworthy/dockworthy-agent@$DIGEST"
+      - name: Tell DockWorthy to deploy it
+        env:
+          TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "No DEPLOY_DISPATCH_TOKEN; skipping."; exit 0; fi
+          curl -fsS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/DockWorthy/DockWorthy-API/dispatches \
+            -d "{\"event_type\":\"agent-image\",\"client_payload\":{\"sha\":\"$GITHUB_SHA\"}}"

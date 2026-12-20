@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"dockworthy/internal/protocol"
+	"github.com/dockworthy/dockworthy-agent/internal/protocol"
 )
 
 const (

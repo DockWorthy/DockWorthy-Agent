@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"dockworthy/internal/protocol"
+	"github.com/dockworthy/dockworthy-agent/internal/protocol"
 )
 
 var t0 = time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)

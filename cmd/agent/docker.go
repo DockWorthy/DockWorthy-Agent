@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"dockworthy/internal/protocol"
+	"github.com/dockworthy/dockworthy-agent/internal/protocol"
 )
 
 const maxLogBytes = 64 * 1024

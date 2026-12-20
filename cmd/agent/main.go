@@ -16,8 +16,8 @@ import (
 	"syscall"
 	"time"
 
-	"dockworthy/internal/protocol"
-	"dockworthy/internal/redact"
+	"github.com/dockworthy/dockworthy-agent/internal/protocol"
+	"github.com/dockworthy/dockworthy-agent/internal/redact"
 )
 
 const (

@@ -5,7 +5,7 @@ import (
 	"os"
 	"time"
 
-	"dockworthy/internal/protocol"
+	"github.com/dockworthy/dockworthy-agent/internal/protocol"
 )
 
 // problem is a container that has been alerted on and has not yet recovered.
