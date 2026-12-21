@@ -17,7 +17,7 @@ Sent once a minute. The API marks a host offline when heartbeats stop.
 | Field | Type | |
 | --- | --- | --- |
 | `host_name` | string | `DW_HOST_NAME` |
-| `agent_version` | string | such as `0.3.1` |
+| `agent_version` | string | such as `0.3.2` |
 | `uptime_sec` | integer | seconds since the agent started |
 | `running` | integer | containers that are running |
 | `containers` | array of Container | every container, running or not |
@@ -71,7 +71,11 @@ agent then asks only every 5 minutes.
 For each recheck the agent inspects the container and sends an event with `recheck` set to its
 `id`. If the container had an open problem and is now well (its health check passes, or it has
 none and has been up a minute), the reason is `recovered` rather than `ok`, without waiting for
-`DW_RECOVERED_AFTER` (0.3.1 and later). A recheck is given to the agent once; one that isn't answered is shown as unanswered.
+`DW_RECOVERED_AFTER` (0.3.1 and later). A container that Docker has restarted 3 times or more, the
+last within 5 minutes, was only caught between crashes: the reason is `crash_loop` even though it is
+running, and it isn't `recovered` until it has been up for `DW_RECOVERED_AFTER`, or 5 minutes if that
+is longer (0.3.2 and later). A recheck is given to the agent once; one that isn't answered is shown as
+unanswered.
 
 ## Container
 
