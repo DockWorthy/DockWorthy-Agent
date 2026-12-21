@@ -86,15 +86,25 @@ func (a *agent) fetchCommands(ctx context.Context) (protocol.Commands, error) {
 	return cmds, nil
 }
 
+// upFor reports whether a container started at least d ago.
+func upFor(c inspected, d time.Duration, now time.Time) bool {
+	started, err := time.Parse(time.RFC3339Nano, c.State.StartedAt)
+	return err == nil && now.Sub(started) >= d
+}
+
 // recheckReason says how a container is now: one of the failure reasons, or
-// ok or stopped.
-func recheckReason(c inspected) string {
+// ok or stopped. One in a crash loop is running for a moment between crashes,
+// so running after repeated restarts, the latest just now, is still the loop.
+func recheckReason(c inspected, now time.Time) string {
 	switch c.State.Status {
 	case "restarting":
 		return protocol.ReasonCrashLoop
 	case "running":
 		if c.State.Health.Status == "unhealthy" {
 			return protocol.ReasonUnhealthy
+		}
+		if c.RestartCount >= loopCount && !upFor(c, loopWindow, now) {
+			return protocol.ReasonCrashLoop
 		}
 		return protocol.ReasonOK
 	case "exited", "dead":
@@ -118,14 +128,17 @@ const settledAfter = time.Minute
 
 // settled reports whether a running container can be trusted to be well: its
 // health check passes, or it has none and has been up a little while. One
-// caught between two crashes is neither.
-func settled(c inspected, now time.Time) bool {
+// caught between two crashes is neither: if Docker has kept restarting it, it
+// must have been up for the quiet period, as without a recheck.
+func settled(c inspected, quiet time.Duration, now time.Time) bool {
+	if c.RestartCount >= loopCount && !upFor(c, max(quiet, loopWindow), now) {
+		return false
+	}
 	switch c.State.Health.Status {
 	case "healthy":
 		return true
 	case "", "none":
-		started, err := time.Parse(time.RFC3339Nano, c.State.StartedAt)
-		return err == nil && now.Sub(started) >= settledAfter
+		return upFor(c, settledAfter, now)
 	}
 	return false
 }
@@ -145,12 +158,12 @@ func (a *agent) recheck(ctx context.Context, r protocol.Recheck, now time.Time) 
 		log.Printf("recheck %s: %v", r.Container, err)
 		return // the API says it wasn't answered
 	}
-	reason := recheckReason(c)
+	reason := recheckReason(c, now)
 	// Someone looked and it is well, so the problem is over without waiting
 	// out DW_RECOVERED_AFTER. A later failure alerts afresh.
 	name := strings.TrimPrefix(c.Name, "/")
 	var closed *problem
-	if reason == protocol.ReasonOK && settled(c, now) {
+	if reason == protocol.ReasonOK && settled(c, a.tracker.quiet, now) {
 		if p := a.tracker.open[name]; p != nil {
 			reason, closed = protocol.ReasonRecovered, p
 			delete(a.tracker.open, name)
@@ -167,6 +180,10 @@ func (a *agent) recheck(ctx context.Context, r protocol.Recheck, now time.Time) 
 	} else if p := a.tracker.open[name]; p != nil {
 		since := p.First.UTC()
 		ev.Since = &since
+		if bad && c.State.Status == "running" {
+			// Docker forgets how it last exited once it is running again.
+			ev.ExitCode, ev.OOMKilled = p.ExitCode, p.OOM
+		}
 	} else if bad && !ignored(c) {
 		a.tracker.failed(name, &incident{ID: c.ID, Reason: reason, ExitCode: ev.ExitCode, OOM: ev.OOMKilled, At: now})
 		a.save()

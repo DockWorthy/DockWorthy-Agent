@@ -75,10 +75,12 @@ func (d *docker) list(ctx context.Context) ([]listed, error) {
 }
 
 type inspected struct {
-	ID     string `json:"Id"`
-	Name   string
-	Image  string // image ID
-	Config struct {
+	ID    string `json:"Id"`
+	Name  string
+	Image string // image ID
+	// Restarts by Docker's restart policy. Starting it by hand sets it back to 0.
+	RestartCount int
+	Config       struct {
 		Image       string
 		Tty         bool
 		Labels      map[string]string
