@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/dockworthy/dockworthy-agent/internal/protocol"
 )
@@ -66,5 +67,29 @@ func TestFetchCommands(t *testing.T) {
 	status = http.StatusInternalServerError
 	if _, err := a.fetchCommands(context.Background()); err == nil || errors.Is(err, errNoCommands) {
 		t.Errorf("500: got %v", err)
+	}
+}
+
+func TestSettled(t *testing.T) {
+	now := time.Now()
+	c := func(health string, up time.Duration) inspected {
+		var c inspected
+		c.State.Health.Status, c.State.StartedAt = health, now.Add(-up).Format(time.RFC3339Nano)
+		return c
+	}
+	for _, tc := range []struct {
+		health string
+		up     time.Duration
+		want   bool
+	}{
+		{"healthy", time.Second, true},
+		{"starting", time.Hour, false},
+		{"", 5 * time.Second, false},
+		{"", 2 * time.Minute, true},
+		{"none", 2 * time.Minute, true},
+	} {
+		if got := settled(c(tc.health, tc.up), now); got != tc.want {
+			t.Errorf("health %q up %s: %v", tc.health, tc.up, got)
+		}
 	}
 }

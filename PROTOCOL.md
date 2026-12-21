@@ -17,7 +17,7 @@ Sent once a minute. The API marks a host offline when heartbeats stop.
 | Field | Type | |
 | --- | --- | --- |
 | `host_name` | string | `DW_HOST_NAME` |
-| `agent_version` | string | such as `0.3.0` |
+| `agent_version` | string | such as `0.3.1` |
 | `uptime_sec` | integer | seconds since the agent started |
 | `running` | integer | containers that are running |
 | `containers` | array of Container | every container, running or not |
@@ -69,7 +69,9 @@ agent then asks only every 5 minutes.
 | `recheck` | array, optional | containers to look at again now: `id` (string) and `container` (the name) |
 
 For each recheck the agent inspects the container and sends an event with `recheck` set to its
-`id`. A recheck is given to the agent once; one that isn't answered is shown as unanswered.
+`id`. If the container had an open problem and is now well (its health check passes, or it has
+none and has been up a minute), the reason is `recovered` rather than `ok`, without waiting for
+`DW_RECOVERED_AFTER` (0.3.1 and later). A recheck is given to the agent once; one that isn't answered is shown as unanswered.
 
 ## Container
 
