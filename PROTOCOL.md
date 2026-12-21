@@ -17,7 +17,7 @@ Sent once a minute. The API marks a host offline when heartbeats stop.
 | Field | Type | |
 | --- | --- | --- |
 | `host_name` | string | `DW_HOST_NAME` |
-| `agent_version` | string | such as `0.2.0` |
+| `agent_version` | string | such as `0.3.0` |
 | `uptime_sec` | integer | seconds since the agent started |
 | `running` | integer | containers that are running |
 | `containers` | array of Container | every container, running or not |
@@ -39,6 +39,7 @@ Sent when a container fails, while it stays failed, and when it recovers.
 | `since` | RFC 3339 time, optional | when the problem began |
 | `logs` | string, optional | the end of the container's logs, redacted, at most 64 KB |
 | `health` | Health, optional | the container's own health check, when it has one; sent with logs |
+| `recheck` | string, optional | the ID of the recheck this event answers (see below) |
 
 Reasons:
 
@@ -48,6 +49,27 @@ Reasons:
 - `crash_loop`: it keeps restarting.
 - `unresolved`: a reminder that an earlier problem is still going on.
 - `recovered`: it has run cleanly for `DW_RECOVERED_AFTER` since the problem.
+- `ok`: only with `recheck`: it is running and its health check, if any, isn't failing.
+- `stopped`: only with `recheck`: it is stopped without an error (exited with code 0, created or
+  paused), or it no longer exists (`state` is then `removed`).
+
+An event with `recheck` says how the container is now, whatever was reported before, and carries
+logs and health when it is failing. The API answers it even for a container whose alerts are
+ignored, and drops one whose recheck it doesn't know or has already had an answer to.
+
+## `POST /v1/ingest/commands`
+
+Agent 0.3.0 and later send this every 10 seconds, with the body `{}`, to ask whether the API
+wants anything. The answer is `200` with a JSON object; unknown fields are for newer agents and
+are ignored. `204` means nothing is wanted. An API without this endpoint answers `404`, and the
+agent then asks only every 5 minutes.
+
+| Field | Type | |
+| --- | --- | --- |
+| `recheck` | array, optional | containers to look at again now: `id` (string) and `container` (the name) |
+
+For each recheck the agent inspects the container and sends an event with `recheck` set to its
+`id`. A recheck is given to the agent once; one that isn't answered is shown as unanswered.
 
 ## Container
 
