@@ -73,7 +73,7 @@ func main() {
 		api:      strings.TrimRight(env("DW_API_URL", "https://api.dockworthy.dev"), "/"),
 		token:    os.Getenv("DW_HOST_TOKEN"),
 		host:     env("DW_HOST_NAME", hostname),
-		logLines: atoi(env("DW_LOG_LINES", "150")),
+		logLines: atoi(env("DW_LOG_LINES", "2000")),
 		started:  time.Now(),
 	}
 	if a.token == "" {
