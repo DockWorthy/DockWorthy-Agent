@@ -109,7 +109,25 @@ func recheckReason(c inspected) string {
 }
 
 func failing(reason string) bool {
-	return reason != protocol.ReasonOK && reason != protocol.ReasonStopped
+	return reason != protocol.ReasonOK && reason != protocol.ReasonStopped && reason != protocol.ReasonRecovered
+}
+
+// settledAfter is how long a container without a health check must have been
+// up before a recheck takes "running" to mean it has recovered.
+const settledAfter = time.Minute
+
+// settled reports whether a running container can be trusted to be well: its
+// health check passes, or it has none and has been up a little while. One
+// caught between two crashes is neither.
+func settled(c inspected, now time.Time) bool {
+	switch c.State.Health.Status {
+	case "healthy":
+		return true
+	case "", "none":
+		started, err := time.Parse(time.RFC3339Nano, c.State.StartedAt)
+		return err == nil && now.Sub(started) >= settledAfter
+	}
+	return false
 }
 
 // recheck looks at a container again, as the API asked, and says how it is.
@@ -128,12 +146,25 @@ func (a *agent) recheck(ctx context.Context, r protocol.Recheck, now time.Time) 
 		return // the API says it wasn't answered
 	}
 	reason := recheckReason(c)
+	// Someone looked and it is well, so the problem is over without waiting
+	// out DW_RECOVERED_AFTER. A later failure alerts afresh.
+	name := strings.TrimPrefix(c.Name, "/")
+	var closed *problem
+	if reason == protocol.ReasonOK && settled(c, now) {
+		if p := a.tracker.open[name]; p != nil {
+			reason, closed = protocol.ReasonRecovered, p
+			delete(a.tracker.open, name)
+			a.save()
+		}
+	}
 	bad := failing(reason)
 	ev := a.event(ctx, c, reason, bad)
 	ev.Time, ev.Recheck = now.UTC(), r.ID
 	ev.ExitCode, ev.OOMKilled = c.State.ExitCode, c.State.OOMKilled
-	name := strings.TrimPrefix(c.Name, "/")
-	if p := a.tracker.open[name]; p != nil {
+	if closed != nil {
+		since := closed.First.UTC()
+		ev.Since, ev.ExitCode, ev.OOMKilled, ev.Repeats = &since, closed.ExitCode, closed.OOM, closed.Repeats
+	} else if p := a.tracker.open[name]; p != nil {
 		since := p.First.UTC()
 		ev.Since = &since
 	} else if bad && !ignored(c) {
