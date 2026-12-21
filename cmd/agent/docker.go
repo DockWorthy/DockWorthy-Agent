@@ -79,13 +79,22 @@ type inspected struct {
 	Name   string
 	Image  string // image ID
 	Config struct {
-		Image  string
-		Tty    bool
-		Labels map[string]string
+		Image       string
+		Tty         bool
+		Labels      map[string]string
+		Healthcheck *struct{ Test []string }
 	}
 	State struct {
-		Status     string
-		Health     struct{ Status string }
+		Status string
+		Health struct {
+			Status        string
+			FailingStreak int
+			Log           []struct {
+				End      string
+				ExitCode int
+				Output   string
+			}
+		}
 		ExitCode   int
 		OOMKilled  bool
 		StartedAt  string

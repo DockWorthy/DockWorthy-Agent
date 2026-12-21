@@ -38,6 +38,7 @@ Sent when a container fails, while it stays failed, and when it recovers.
 | `repeats` | integer, optional | how many more times it failed since the last report |
 | `since` | RFC 3339 time, optional | when the problem began |
 | `logs` | string, optional | the end of the container's logs, redacted, at most 64 KB |
+| `health` | Health, optional | the container's own health check, when it has one; sent with logs |
 
 Reasons:
 
@@ -59,3 +60,12 @@ Reasons:
 | `state` | string | Docker's state, such as `running` or `exited` |
 | `status` | string, optional | Docker's status text, such as `Up 3 days (healthy)` |
 | `started_at` | string, optional | Docker's `State.StartedAt` |
+
+## Health
+
+| Field | Type | |
+| --- | --- | --- |
+| `status` | string | Docker's health status: `healthy`, `unhealthy` or `starting` |
+| `test` | string, optional | the health check's command, redacted |
+| `failing_streak` | integer, optional | how many checks in a row have failed |
+| `checks` | array, optional | the last 3 runs, oldest first: `end` (string), `exit_code` (integer) and `output` (string, redacted, at most 1 KB) |

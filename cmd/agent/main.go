@@ -281,8 +281,53 @@ func (a *agent) event(ctx context.Context, c inspected, reason string, withLogs 
 			logs = logs[len(logs)-maxLogBytes:]
 		}
 		ev.Logs = logs
+		ev.Health = health(c)
 	}
 	return ev
+}
+
+const (
+	maxHealthChecks = 3
+	maxHealthOutput = 1024
+)
+
+// health is what the container's health check last said, or nil without one.
+// It says why a container is unhealthy, which its logs often don't.
+func health(c inspected) *protocol.Health {
+	h := c.State.Health
+	if h.Status == "" || h.Status == "none" {
+		return nil
+	}
+	out := &protocol.Health{Status: h.Status, FailingStreak: h.FailingStreak}
+	if c.Config.Healthcheck != nil {
+		out.Test = redact.String(healthTest(c.Config.Healthcheck.Test))
+	}
+	runs := h.Log
+	if len(runs) > maxHealthChecks {
+		runs = runs[len(runs)-maxHealthChecks:]
+	}
+	for _, r := range runs {
+		o := strings.TrimSpace(redact.String(r.Output)) // redact before cutting
+		if len(o) > maxHealthOutput {
+			o = strings.ToValidUTF8(o[len(o)-maxHealthOutput:], "")
+		}
+		out.Checks = append(out.Checks, protocol.HealthCheck{End: r.End, ExitCode: r.ExitCode, Output: o})
+	}
+	return out
+}
+
+// healthTest is a health check's command as it would be typed.
+func healthTest(test []string) string {
+	if len(test) == 0 {
+		return ""
+	}
+	switch test[0] {
+	case "CMD", "CMD-SHELL":
+		test = test[1:]
+	case "NONE":
+		return ""
+	}
+	return strings.Join(test, " ")
 }
 
 func (a *agent) enqueue(ev protocol.Event) {
