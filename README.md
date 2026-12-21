@@ -14,7 +14,7 @@ creates or removes anything. It reads:
 - `GET /containers/json?all=1`: the list of containers, at startup and once a minute.
 - `GET /containers/{id}/json`: one container's details, when it fails and while it stays failed.
 - `GET /images/{id}/json`: the registry digest of a container's image.
-- `GET /containers/{id}/logs?tail=N`: the last `DW_LOG_LINES` lines (150 by default) of a
+- `GET /containers/{id}/logs?tail=N`: the last `DW_LOG_LINES` lines (2000 by default, at most 64 KB) of a
   container that failed.
 - `GET /events`: the stream of container events (`die`, `oom`, `kill`, `stop`, `start`,
   `health_status` and so on).
@@ -68,7 +68,7 @@ and `DW_HOST_NAME` in `.env`.
 | `DW_HOST_TOKEN` | | Required. The host's token from the dashboard. |
 | `DW_HOST_NAME` | the machine's host name | Must match the name on the Hosts page. |
 | `DW_API_URL` | `https://api.dockworthy.dev` | Where to send reports. |
-| `DW_LOG_LINES` | `150` | Log lines to send with an alert. `0` sends none. |
+| `DW_LOG_LINES` | `2000` | Log lines to send with an alert, at most 64 KB. `0` sends none. |
 | `DW_REMINDER_INTERVAL` | `24h` | How often to remind about a problem that persists. |
 | `DW_RECOVERED_AFTER` | `10m` | How long a container must run cleanly to count as recovered. |
 | `DW_STATE_FILE` | `/data/state.json` | Where open problems are saved. |
