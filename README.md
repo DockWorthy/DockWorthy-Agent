@@ -36,13 +36,16 @@ host's token as a bearer token. It refuses a plain `http://` address unless you 
   exit code, whether it was killed for memory, the times, and three labels only:
   `org.opencontainers.image.revision`, `org.opencontainers.image.source` and
   `com.docker.compose.service`. Other labels are never sent, because they can hold secrets. The
-  first alert and reminders also carry the end of the container's logs, at most 64 KB.
+  first alert and reminders also carry the last `DW_LOG_LINES` lines of the container's logs (2,000
+  by default, at most 64 KB) and, if the container has a health check, the check's command and
+  its last three results (each at most 1 KB).
 
-Before logs leave the host, [internal/redact](internal/redact/redact.go) masks the secret formats
+Before logs and health check output leave the host, [internal/redact](internal/redact/redact.go) masks the secret formats
 it recognises: private keys, bearer and basic credentials, GitHub, OpenAI-style, AWS and
 DockWorthy tokens, JWTs, Discord, Slack and Teams webhook addresses, passwords in connection
 strings, and `PASSWORD=`, `api_key:` and similar settings. Not every secret can be recognised, so
-set `DW_LOG_LINES=0` if a container's logs must not leave the host at all.
+set `DW_LOG_LINES=0` if a container's logs must not leave the host at all (that also stops
+health check output being sent).
 
 Nothing else is collected: no environment variables, no files from other containers, no host
 metrics.
