@@ -30,6 +30,10 @@ const (
 	// Follow-ups on a problem that was already alerted.
 	ReasonUnresolved = "unresolved"
 	ReasonRecovered  = "recovered"
+	// Only in answer to a recheck (Event.Recheck): the container is fine, or
+	// stopped without an error.
+	ReasonOK      = "ok"
+	ReasonStopped = "stopped"
 )
 
 type Event struct {
@@ -44,6 +48,22 @@ type Event struct {
 	Since      *time.Time        `json:"since,omitempty"` // when the problem started
 	Logs       string            `json:"logs,omitempty"`
 	Health     *Health           `json:"health,omitempty"`
+	// Recheck is the ID of the recheck this answers, from Commands. The
+	// event then says how the container is now, whatever it was before.
+	Recheck string `json:"recheck,omitempty"`
+}
+
+// Commands is the answer to POST /v1/ingest/commands: work the API asks of
+// the agent. Unknown fields are for newer agents and are ignored.
+type Commands struct {
+	Recheck []Recheck `json:"recheck,omitempty"`
+}
+
+// Recheck asks the agent to look at a container again now and send an event
+// that says how it is, with fresh logs when it is failing.
+type Recheck struct {
+	ID        string `json:"id"`
+	Container string `json:"container"` // its name
 }
 
 // Health is the container's own health check, when it has one.

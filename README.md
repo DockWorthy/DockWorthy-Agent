@@ -25,7 +25,7 @@ It also writes its own state file, `/data/state.json`, so that a restart doesn't
 
 Everything goes over HTTPS to `DW_API_URL` (`https://api.dockworthy.dev` by default), with your
 host's token as a bearer token. It refuses a plain `http://` address unless you set
-`DW_ALLOW_HTTP=1` for local testing. There are two requests, described field by field in
+`DW_ALLOW_HTTP=1` for local testing. There are three requests, described field by field in
 [PROTOCOL.md](PROTOCOL.md):
 
 - **A heartbeat** (`POST /v1/ingest/heartbeat`) once a minute: the host name, the agent's version
@@ -39,6 +39,11 @@ host's token as a bearer token. It refuses a plain `http://` address unless you 
   first alert and reminders also carry the last `DW_LOG_LINES` lines of the container's logs (2,000
   by default, at most 64 KB) and, if the container has a health check, the check's command and
   its last three results (each at most 1 KB).
+- **A request for commands** (`POST /v1/ingest/commands`) every 10 seconds, which is how the
+  Recheck button on an alert or a dashboard tile reaches the agent. The answer names containers
+  to look at again; the agent inspects each one and answers with an event that says how it is
+  now, with fresh logs if it is still failing. The API can only ask for a recheck: it can't make
+  the agent run, stop or change anything.
 
 Before logs and health check output leave the host, [internal/redact](internal/redact/redact.go) masks the secret formats
 it recognises: private keys, bearer and basic credentials, GitHub, OpenAI-style, AWS and
