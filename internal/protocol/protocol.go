@@ -43,4 +43,20 @@ type Event struct {
 	Repeats    int               `json:"repeats,omitempty"`
 	Since      *time.Time        `json:"since,omitempty"` // when the problem started
 	Logs       string            `json:"logs,omitempty"`
+	Health     *Health           `json:"health,omitempty"`
+}
+
+// Health is the container's own health check, when it has one.
+type Health struct {
+	Status        string        `json:"status"`         // healthy, unhealthy or starting
+	Test          string        `json:"test,omitempty"` // the check's command, redacted
+	FailingStreak int           `json:"failing_streak,omitempty"`
+	Checks        []HealthCheck `json:"checks,omitempty"` // the latest last
+}
+
+// HealthCheck is one run of the health check.
+type HealthCheck struct {
+	End      string `json:"end,omitempty"`
+	ExitCode int    `json:"exit_code"`
+	Output   string `json:"output,omitempty"` // redacted, at most 1 KB
 }
