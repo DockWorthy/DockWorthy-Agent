@@ -42,8 +42,9 @@ host's token as a bearer token. It refuses a plain `http://` address unless you 
 - **A request for commands** (`POST /v1/ingest/commands`) every 10 seconds, which is how the
   Recheck button on an alert or a dashboard tile reaches the agent. The answer names containers
   to look at again; the agent inspects each one and answers with an event that says how it is
-  now, with fresh logs if it is still failing. The API can only ask for a recheck: it can't make
-  the agent run, stop or change anything.
+  now, with fresh logs if it is still failing. It can also name containers whose alert you
+  deleted, so that their next failure is reported again. The API can't make the agent run, stop or
+  change anything.
 
 Before logs and health check output leave the host, [internal/redact](internal/redact/redact.go) masks the secret formats
 it recognises: private keys, bearer and basic credentials, GitHub, OpenAI-style, AWS and

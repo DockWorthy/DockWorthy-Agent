@@ -57,6 +57,9 @@ type Event struct {
 // the agent. Unknown fields are for newer agents and are ignored.
 type Commands struct {
 	Recheck []Recheck `json:"recheck,omitempty"`
+	// Dismiss names containers whose problem someone deleted: the next
+	// failure is to be alerted on as if it were the first.
+	Dismiss []string `json:"dismiss,omitempty"`
 }
 
 // Recheck asks the agent to look at a container again now and send an event
