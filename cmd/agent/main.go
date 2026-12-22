@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	version   = "0.3.2"
+	version   = "0.4.0"
 	queueSize = 100
 )
 
@@ -95,12 +95,13 @@ func main() {
 	go a.send(ctx)
 	go a.heartbeats(ctx)
 	rechecks := make(chan protocol.Recheck, 16)
-	go a.commands(ctx, rechecks)
-	a.watch(ctx, rechecks)
+	dismissed := make(chan string, 16)
+	go a.commands(ctx, rechecks, dismissed)
+	a.watch(ctx, rechecks, dismissed)
 }
 
 // watch follows the event stream, reconnecting and replaying what was missed.
-func (a *agent) watch(ctx context.Context, rechecks <-chan protocol.Recheck) {
+func (a *agent) watch(ctx context.Context, rechecks <-chan protocol.Recheck, dismissed <-chan string) {
 	events := make(chan event, 64)
 	// Look back a little so a crash just before startup is still reported.
 	since := a.started.Add(-2 * time.Minute).UnixNano()
@@ -158,6 +159,9 @@ func (a *agent) watch(ctx context.Context, rechecks <-chan protocol.Recheck) {
 			a.review(ctx, now)
 		case r := <-rechecks:
 			a.recheck(ctx, r, time.Now())
+		case name := <-dismissed:
+			a.tracker.dismiss(name, time.Now())
+			a.save()
 		case now := <-tick.C:
 			for _, in := range a.detector.flush(now) {
 				a.report(ctx, in)

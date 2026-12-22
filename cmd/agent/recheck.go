@@ -20,10 +20,10 @@ const (
 	commandsIdle  = 5 * time.Minute  // how often once the API says it has none to give
 )
 
-// commands asks the API for rechecks every few seconds and passes them to
-// the watch loop, which owns the tracker. An API too old to have the
+// commands asks the API for rechecks and dismissals every few seconds and
+// passes them to the watch loop, which owns the tracker. An API too old to have the
 // endpoint answers 404, and is then asked only now and then.
-func (a *agent) commands(ctx context.Context, out chan<- protocol.Recheck) {
+func (a *agent) commands(ctx context.Context, out chan<- protocol.Recheck, dismiss chan<- string) {
 	wait := commandsEvery
 	for {
 		select {
@@ -44,6 +44,13 @@ func (a *agent) commands(ctx context.Context, out chan<- protocol.Recheck) {
 			continue
 		}
 		wait = commandsEvery
+		for _, name := range cmds.Dismiss {
+			select {
+			case dismiss <- name:
+			case <-ctx.Done():
+				return
+			}
+		}
 		for _, r := range cmds.Recheck {
 			if r.ID == "" || r.Container == "" {
 				continue
@@ -164,7 +171,7 @@ func (a *agent) recheck(ctx context.Context, r protocol.Recheck, now time.Time) 
 	name := strings.TrimPrefix(c.Name, "/")
 	var closed *problem
 	if reason == protocol.ReasonOK && settled(c, a.tracker.quiet, now) {
-		if p := a.tracker.open[name]; p != nil {
+		if p := a.tracker.open[name]; p != nil && !p.Dismissed {
 			reason, closed = protocol.ReasonRecovered, p
 			delete(a.tracker.open, name)
 			a.save()
@@ -177,7 +184,7 @@ func (a *agent) recheck(ctx context.Context, r protocol.Recheck, now time.Time) 
 	if closed != nil {
 		since := closed.First.UTC()
 		ev.Since, ev.ExitCode, ev.OOMKilled, ev.Repeats = &since, closed.ExitCode, closed.OOM, closed.Repeats
-	} else if p := a.tracker.open[name]; p != nil {
+	} else if p := a.tracker.open[name]; p != nil && !p.Dismissed {
 		since := p.First.UTC()
 		ev.Since = &since
 		if bad && c.State.Status == "running" {
@@ -185,6 +192,7 @@ func (a *agent) recheck(ctx context.Context, r protocol.Recheck, now time.Time) 
 			ev.ExitCode, ev.OOMKilled = p.ExitCode, p.OOM
 		}
 	} else if bad && !ignored(c) {
+		// A deleted problem that is found again starts over.
 		a.tracker.failed(name, &incident{ID: c.ID, Reason: reason, ExitCode: ev.ExitCode, OOM: ev.OOMKilled, At: now})
 		a.save()
 	}

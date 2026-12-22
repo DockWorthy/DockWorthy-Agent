@@ -18,6 +18,8 @@ type problem struct {
 	Alerted  time.Time `json:"alerted"` // latest alert or reminder
 	Repeats  int       `json:"repeats"` // failures not yet reported
 	Stopped  bool      `json:"stopped"` // someone stopped it: no reminders
+	// Someone deleted it on the dashboard: the next failure alerts afresh.
+	Dismissed bool `json:"dismissed,omitempty"`
 }
 
 // tracker keeps one open problem per container name, so a container that keeps
@@ -39,7 +41,7 @@ func (t *tracker) failed(name string, in *incident) bool {
 	if p != nil && !in.At.After(p.Last) {
 		return false
 	}
-	if p == nil || p.Stopped {
+	if p == nil || p.Stopped || p.Dismissed {
 		t.open[name] = &problem{Reason: in.Reason, ExitCode: in.ExitCode, OOM: in.OOM,
 			First: in.At, Last: in.At, Alerted: in.At}
 		return true
@@ -61,6 +63,15 @@ func (t *tracker) stopped(name string, at time.Time) {
 	}
 }
 
+// dismiss notes that a problem was deleted on the dashboard. It is kept so
+// that, if the container stays failed with nothing new happening, a reminder
+// still brings it back.
+func (t *tracker) dismiss(name string, now time.Time) {
+	if p := t.open[name]; p != nil {
+		p.Dismissed, p.Alerted, p.Repeats = true, now, 0
+	}
+}
+
 // check says what to send for an open problem, given whether the container has
 // been up and healthy for at least the quiet period. It returns the problem as
 // it stood, so the message can say how long it lasted.
@@ -74,10 +85,13 @@ func (t *tracker) check(name string, healthy bool, now time.Time) (string, probl
 	case healthy:
 		if now.Sub(p.Last) >= t.quiet {
 			delete(t.open, name)
+			if was.Dismissed {
+				return "", was // nobody is waiting to hear that it cleared
+			}
 			return protocol.ReasonRecovered, was
 		}
 	case !p.Stopped && now.Sub(p.Alerted) >= t.reminder:
-		p.Alerted, p.Repeats = now, 0
+		p.Alerted, p.Repeats, p.Dismissed = now, 0, false
 		return protocol.ReasonUnresolved, was
 	}
 	return "", was

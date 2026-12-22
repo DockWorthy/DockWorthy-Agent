@@ -67,6 +67,7 @@ agent then asks only every 5 minutes.
 | Field | Type | |
 | --- | --- | --- |
 | `recheck` | array, optional | containers to look at again now: `id` (string) and `container` (the name) |
+| `dismiss` | array of strings, optional | names of containers whose problem someone deleted |
 
 For each recheck the agent inspects the container and sends an event with `recheck` set to its
 `id`. If the container had an open problem and is now well (its health check passes, or it has
@@ -76,6 +77,11 @@ last within 5 minutes, was only caught between crashes: the reason is `crash_loo
 running, and it isn't `recovered` until it has been up for `DW_RECOVERED_AFTER`, or 5 minutes if that
 is longer (0.3.2 and later). A recheck is given to the agent once; one that isn't answered is shown as
 unanswered.
+
+For each name in `dismiss` the agent (0.4.0 and later) treats that container's open problem as
+closed for alerting: its next failure is sent as a new one. No `recovered` event follows for the
+deleted problem. If it stays failed with nothing new happening, the usual `unresolved` reminder
+still comes, one reminder interval after the deletion. Each name is given to the agent once.
 
 ## Container
 
