@@ -38,7 +38,10 @@ host's token as a bearer token. It refuses a plain `http://` address unless you 
   `com.docker.compose.service`. Other labels are never sent, because they can hold secrets. The
   first alert and reminders also carry the last `DW_LOG_LINES` lines of the container's logs (2,000
   by default, at most 64 KB) and, if the container has a health check, the check's command and
-  its last three results (each at most 1 KB).
+  its last three results (each at most 1 KB). They also carry how the container was set up: its
+  published ports, mounts (host path or volume name, and the path in the container), network mode,
+  restart policy and count, and memory limit. On the dashboard's Hosts page you choose which of
+  logs, ports, mounts and limits are sent.
 - **A request for commands** (`POST /v1/ingest/commands`) every 10 seconds, which is how the
   Recheck button on an alert or a dashboard tile reaches the agent. The answer names containers
   to look at again; the agent inspects each one and answers with an event that says how it is
@@ -46,7 +49,7 @@ host's token as a bearer token. It refuses a plain `http://` address unless you 
   deleted, so that their next failure is reported again. The API can't make the agent run, stop or
   change anything.
 
-Before logs and health check output leave the host, [internal/redact](internal/redact/redact.go) masks the secret formats
+Before logs, health check output and mount paths leave the host, [internal/redact](internal/redact/redact.go) masks the secret formats
 it recognises: private keys, bearer and basic credentials, GitHub, OpenAI-style, AWS and
 DockWorthy tokens, JWTs, Discord, Slack and Teams webhook addresses, passwords in connection
 strings, and `PASSWORD=`, `api_key:` and similar settings. Not every secret can be recognised, so

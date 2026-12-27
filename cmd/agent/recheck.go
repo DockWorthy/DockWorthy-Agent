@@ -24,7 +24,7 @@ const (
 // passes them to the watch loop, which owns the tracker. An API too old to have the
 // endpoint answers 404, and is then asked only now and then.
 func (a *agent) commands(ctx context.Context, out chan<- protocol.Recheck, dismiss chan<- string) {
-	wait := commandsEvery
+	wait, first := time.Duration(0), true
 	for {
 		select {
 		case <-time.After(wait):
@@ -32,6 +32,13 @@ func (a *agent) commands(ctx context.Context, out chan<- protocol.Recheck, dismi
 			return
 		}
 		cmds, err := a.fetchCommands(ctx)
+		if cmds.Send != nil && err == nil {
+			a.choices.set(*cmds.Send)
+		}
+		if first {
+			first = false
+			close(a.asked)
+		}
 		switch {
 		case errors.Is(err, errNoCommands):
 			wait = commandsIdle

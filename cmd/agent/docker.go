@@ -86,6 +86,19 @@ type inspected struct {
 		Labels      map[string]string
 		Healthcheck *struct{ Test []string }
 	}
+	HostConfig struct {
+		NetworkMode   string
+		Memory        int64
+		RestartPolicy struct {
+			Name              string
+			MaximumRetryCount int
+		}
+		PortBindings map[string][]portBinding
+	}
+	Mounts []struct {
+		Type, Name, Source, Destination string
+		RW                              bool
+	}
 	State struct {
 		Status string
 		Health struct {
@@ -103,6 +116,8 @@ type inspected struct {
 		FinishedAt string
 	}
 }
+
+type portBinding struct{ HostIp, HostPort string }
 
 func (d *docker) inspect(ctx context.Context, id string) (inspected, error) {
 	var out inspected

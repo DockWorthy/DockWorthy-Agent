@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	version   = "0.4.0"
+	version   = "0.5.0"
 	queueSize = 100
 )
 
@@ -42,6 +42,8 @@ type agent struct {
 	token    string
 	host     string
 	logLines int
+	choices  *choices
+	asked    chan struct{} // closed once the API has been asked what to send
 	started  time.Time
 }
 
@@ -74,8 +76,10 @@ func main() {
 		token:    os.Getenv("DW_HOST_TOKEN"),
 		host:     env("DW_HOST_NAME", hostname),
 		logLines: atoi(env("DW_LOG_LINES", "2000")),
+		asked:    make(chan struct{}),
 		started:  time.Now(),
 	}
+	a.choices = newChoices(a.state)
 	if a.token == "" {
 		log.Fatal("DW_HOST_TOKEN is required")
 	}
@@ -136,6 +140,13 @@ func (a *agent) watch(ctx context.Context, rechecks <-chan protocol.Recheck, dis
 		}
 	}()
 
+	// What to send is asked first, so the first alerts obey it.
+	select {
+	case <-a.asked:
+	case <-time.After(15 * time.Second):
+	case <-ctx.Done():
+		return
+	}
 	a.scan(ctx)
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
@@ -279,7 +290,11 @@ func (a *agent) event(ctx context.Context, c inspected, reason string, withLogs 
 			ev.Labels[k] = v
 		}
 	}
-	if withLogs && a.logLines > 0 {
+	send := a.choices.get()
+	if withLogs {
+		ev.Setup = setup(c, send)
+	}
+	if withLogs && send.Logs && a.logLines > 0 {
 		logs, err := a.docker.logs(ctx, c.ID, c.Config.Tty, a.logLines)
 		if err != nil {
 			log.Printf("logs %s: %v", ev.Container.Name, err)
