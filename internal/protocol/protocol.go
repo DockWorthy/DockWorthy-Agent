@@ -48,6 +48,7 @@ type Event struct {
 	Since      *time.Time        `json:"since,omitempty"` // when the problem started
 	Logs       string            `json:"logs,omitempty"`
 	Health     *Health           `json:"health,omitempty"`
+	Setup      *Setup            `json:"setup,omitempty"` // how the container was set up
 	// Recheck is the ID of the recheck this answers, from Commands. The
 	// event then says how the container is now, whatever it was before.
 	Recheck string `json:"recheck,omitempty"`
@@ -67,6 +68,31 @@ type Commands struct {
 type Recheck struct {
 	ID        string `json:"id"`
 	Container string `json:"container"` // its name
+}
+
+// Setup is how a container was set up, where that helps explain a failure. It
+// never holds environment variables, the command or other labels.
+type Setup struct {
+	Ports         []Port  `json:"ports,omitempty"` // published ports only
+	Mounts        []Mount `json:"mounts,omitempty"`
+	NetworkMode   string  `json:"network_mode,omitempty"`
+	RestartPolicy string  `json:"restart_policy,omitempty"` // such as "unless-stopped" or "on-failure:3"
+	RestartCount  int     `json:"restart_count,omitempty"`  // by the policy, since it was last started by hand
+	MemoryLimit   int64   `json:"memory_limit,omitempty"`   // bytes; 0 is no limit
+}
+
+// Port is a container port published on the host.
+type Port struct {
+	Container string `json:"container"`      // such as "5432/tcp"
+	Host      string `json:"host,omitempty"` // such as "8080" or "127.0.0.1:8080"; empty lets Docker pick
+}
+
+// Mount is a volume or host folder the container can see.
+type Mount struct {
+	Type     string `json:"type"`             // bind or volume
+	Source   string `json:"source,omitempty"` // host path or volume name, redacted
+	Target   string `json:"target"`           // path in the container, redacted
+	ReadOnly bool   `json:"read_only,omitempty"`
 }
 
 // Health is the container's own health check, when it has one.

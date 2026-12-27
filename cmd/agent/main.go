@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	version   = "0.4.0"
+	version   = "0.5.0"
 	queueSize = 100
 )
 
@@ -42,7 +42,9 @@ type agent struct {
 	token    string
 	host     string
 	logLines int
-	started  time.Time
+	// sendSetup is off with DW_SEND_SETUP=0.
+	sendSetup bool
+	started   time.Time
 }
 
 func env(key, def string) string {
@@ -64,17 +66,18 @@ func main() {
 	hostname, _ := os.Hostname()
 	socket := strings.TrimPrefix(env("DOCKER_HOST", "/var/run/docker.sock"), "unix://")
 	a := &agent{
-		docker:   newDocker(socket),
-		detector: newDetector(),
-		tracker:  newTracker(duration("DW_REMINDER_INTERVAL", 24*time.Hour), duration("DW_RECOVERED_AFTER", 10*time.Minute)),
-		state:    env("DW_STATE_FILE", "/data/state.json"),
-		queue:    make(chan protocol.Event, queueSize),
-		client:   &http.Client{Timeout: 15 * time.Second},
-		api:      strings.TrimRight(env("DW_API_URL", "https://api.dockworthy.dev"), "/"),
-		token:    os.Getenv("DW_HOST_TOKEN"),
-		host:     env("DW_HOST_NAME", hostname),
-		logLines: atoi(env("DW_LOG_LINES", "2000")),
-		started:  time.Now(),
+		docker:    newDocker(socket),
+		detector:  newDetector(),
+		tracker:   newTracker(duration("DW_REMINDER_INTERVAL", 24*time.Hour), duration("DW_RECOVERED_AFTER", 10*time.Minute)),
+		state:     env("DW_STATE_FILE", "/data/state.json"),
+		queue:     make(chan protocol.Event, queueSize),
+		client:    &http.Client{Timeout: 15 * time.Second},
+		api:       strings.TrimRight(env("DW_API_URL", "https://api.dockworthy.dev"), "/"),
+		token:     os.Getenv("DW_HOST_TOKEN"),
+		host:      env("DW_HOST_NAME", hostname),
+		logLines:  atoi(env("DW_LOG_LINES", "2000")),
+		sendSetup: env("DW_SEND_SETUP", "1") != "0",
+		started:   time.Now(),
 	}
 	if a.token == "" {
 		log.Fatal("DW_HOST_TOKEN is required")
@@ -278,6 +281,9 @@ func (a *agent) event(ctx context.Context, c inspected, reason string, withLogs 
 		if v := c.Config.Labels[k]; v != "" {
 			ev.Labels[k] = v
 		}
+	}
+	if withLogs && a.sendSetup {
+		ev.Setup = setup(c)
 	}
 	if withLogs && a.logLines > 0 {
 		logs, err := a.docker.logs(ctx, c.ID, c.Config.Tty, a.logLines)

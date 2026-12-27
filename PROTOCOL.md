@@ -39,6 +39,7 @@ Sent when a container fails, while it stays failed, and when it recovers.
 | `since` | RFC 3339 time, optional | when the problem began |
 | `logs` | string, optional | the end of the container's logs, redacted, at most 64 KB |
 | `health` | Health, optional | the container's own health check, when it has one; sent with logs |
+| `setup` | Setup, optional | how the container was set up (0.5.0 and later); sent when logs are |
 | `recheck` | string, optional | the ID of the recheck this event answers (see below) |
 
 Reasons:
@@ -103,3 +104,17 @@ still comes, one reminder interval after the deletion. Each name is given to the
 | `test` | string, optional | the health check's command, redacted |
 | `failing_streak` | integer, optional | how many checks in a row have failed |
 | `checks` | array, optional | the last 3 runs, oldest first: `end` (string), `exit_code` (integer) and `output` (string, redacted, at most 1 KB) |
+
+## Setup
+
+It never holds environment variables, the container's command, or labels. `DW_SEND_SETUP=0` on the
+agent leaves it out.
+
+| Field | Type | |
+| --- | --- | --- |
+| `ports` | array, optional | published ports, at most 30: `container` (such as `5432/tcp`) and `host` (such as `8080` or `127.0.0.1:8080`; absent when Docker picks) |
+| `mounts` | array, optional | at most 30: `type` (`bind` or `volume`), `source` (host path or volume name, redacted), `target` (path in the container, redacted) and `read_only` |
+| `network_mode` | string, optional | Docker's `HostConfig.NetworkMode` |
+| `restart_policy` | string, optional | such as `no`, `unless-stopped` or `on-failure:5` |
+| `restart_count` | integer, optional | restarts by that policy since it was last started by hand |
+| `memory_limit` | integer, optional | bytes; absent when there is no limit |
