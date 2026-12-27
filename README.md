@@ -19,7 +19,8 @@ creates or removes anything. It reads:
 - `GET /events`: the stream of container events (`die`, `oom`, `kill`, `stop`, `start`,
   `health_status` and so on).
 
-It also writes its own state file, `/data/state.json`, so that a restart doesn't repeat alerts.
+It also writes its own state file, `/data/state.json`, so that a restart doesn't repeat alerts, and
+beside it `state.json.withheld`, what the dashboard switched off.
 
 ## What it sends
 
@@ -40,12 +41,15 @@ host's token as a bearer token. It refuses a plain `http://` address unless you 
   by default, at most 64 KB) and, if the container has a health check, the check's command and
   its last three results (each at most 1 KB). They also carry how the container was set up: its
   published ports, mounts (host path or volume name, and the path in the container), network mode,
-  restart policy and count, and memory limit. Set `DW_SEND_SETUP=0` to leave that out.
+  restart policy and count, and memory limit. An admin can switch logs, health check results or this
+  setup off under **What your agents send** on the dashboard's Hosts page.
 - **A request for commands** (`POST /v1/ingest/commands`) every 10 seconds, which is how the
   Recheck button on an alert or a dashboard tile reaches the agent. The answer names containers
   to look at again; the agent inspects each one and answers with an event that says how it is
   now, with fresh logs if it is still failing. It can also name containers whose alert you
-  deleted, so that their next failure is reported again. The API can't make the agent run, stop or
+  deleted, so that their next failure is reported again, and what has been switched off, which the
+  agent then leaves out of events. That choice can only take things away: it can't make the agent
+  send logs that `DW_LOG_LINES=0` keeps on the host. The API can't make the agent run, stop or
   change anything.
 
 Before logs, health check output and mount paths leave the host, [internal/redact](internal/redact/redact.go) masks the secret formats
@@ -80,7 +84,6 @@ and `DW_HOST_NAME` in `.env`.
 | `DW_HOST_NAME` | the machine's host name | Must match the name on the Hosts page. |
 | `DW_API_URL` | `https://api.dockworthy.dev` | Where to send reports. |
 | `DW_LOG_LINES` | `2000` | Log lines to send with an alert, at most 64 KB. `0` sends none. |
-| `DW_SEND_SETUP` | `1` | `0` leaves ports, mounts, network mode, restart policy and memory limit out of alerts. |
 | `DW_REMINDER_INTERVAL` | `24h` | How often to remind about a problem that persists. |
 | `DW_RECOVERED_AFTER` | `10m` | How long a container must run cleanly to count as recovered. |
 | `DW_STATE_FILE` | `/data/state.json` | Where open problems are saved. |

@@ -23,15 +23,21 @@ const (
 // commands asks the API for rechecks and dismissals every few seconds and
 // passes them to the watch loop, which owns the tracker. An API too old to have the
 // endpoint answers 404, and is then asked only now and then.
-func (a *agent) commands(ctx context.Context, out chan<- protocol.Recheck, dismiss chan<- string) {
-	wait := commandsEvery
-	for {
+func (a *agent) commands(ctx context.Context, out chan<- protocol.Recheck, dismiss chan<- string, heard chan<- struct{}) {
+	wait := time.Duration(0) // the first time, ask at once
+	for first := true; ; first = false {
 		select {
 		case <-time.After(wait):
 		case <-ctx.Done():
 			return
 		}
 		cmds, err := a.fetchCommands(ctx)
+		if err == nil {
+			a.withhold(cmds.Withhold) // before any recheck in the same answer
+		}
+		if first {
+			close(heard) // before anything that could wait on the watch loop
+		}
 		switch {
 		case errors.Is(err, errNoCommands):
 			wait = commandsIdle
@@ -40,7 +46,7 @@ func (a *agent) commands(ctx context.Context, out chan<- protocol.Recheck, dismi
 			if ctx.Err() == nil {
 				log.Printf("commands: %v", err)
 			}
-			wait = min(wait*2, commandsIdle)
+			wait = min(max(wait*2, commandsEvery), commandsIdle)
 			continue
 		}
 		wait = commandsEvery

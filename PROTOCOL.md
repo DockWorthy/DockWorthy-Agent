@@ -69,6 +69,11 @@ agent then asks only every 5 minutes.
 | --- | --- | --- |
 | `recheck` | array, optional | containers to look at again now: `id` (string) and `container` (the name) |
 | `dismiss` | array of strings, optional | names of containers whose problem someone deleted |
+| `withhold` | array of strings, optional | what is switched off on the dashboard: `logs`, `health` and `setup` (0.5.0 and later) |
+
+`withhold` is the whole choice each time, so an answer without it, `204` included, means nothing is
+switched off. The agent saves it across restarts, asks once before it sends its first event, and
+leaves those fields out. The API also discards them from events, for older agents.
 
 For each recheck the agent inspects the container and sends an event with `recheck` set to its
 `id`. If the container had an open problem and is now well (its health check passes, or it has
@@ -107,8 +112,8 @@ still comes, one reminder interval after the deletion. Each name is given to the
 
 ## Setup
 
-It never holds environment variables, the container's command, or labels. `DW_SEND_SETUP=0` on the
-agent leaves it out.
+It never holds environment variables, the container's command, or labels. The answer to
+`/v1/ingest/commands` can switch it off (`withhold`).
 
 | Field | Type | |
 | --- | --- | --- |

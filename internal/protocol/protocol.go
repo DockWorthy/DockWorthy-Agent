@@ -61,7 +61,18 @@ type Commands struct {
 	// Dismiss names containers whose problem someone deleted: the next
 	// failure is to be alerted on as if it were the first.
 	Dismiss []string `json:"dismiss,omitempty"`
+	// Withhold names what the organization switched off on the dashboard,
+	// for the agent to leave out of events: SendLogs, SendHealth, SendSetup.
+	// Each answer says all of it, so none means nothing is switched off.
+	Withhold []string `json:"withhold,omitempty"`
 }
+
+// What an event can carry that the dashboard can switch off.
+const (
+	SendLogs   = "logs"
+	SendHealth = "health"
+	SendSetup  = "setup"
+)
 
 // Recheck asks the agent to look at a container again now and send an event
 // that says how it is, with fresh logs when it is failing.
