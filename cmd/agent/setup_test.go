@@ -23,9 +23,16 @@ func TestSetup(t *testing.T) {
 	}`), &c); err != nil {
 		t.Fatal(err)
 	}
-	got := setup(c)
+	if got := setup(c, protocol.Send{Logs: true}); got != nil {
+		t.Errorf("nothing allowed, sent %+v", got)
+	}
+	if got := setup(c, protocol.Send{Limits: true}); got.Ports != nil || got.Mounts != nil || got.NetworkMode != "" || *got.MemoryLimit != 536870912 {
+		t.Errorf("limits only: %+v", got)
+	}
+	got := setup(c, protocol.Send{Ports: true, Mounts: true, Limits: true})
+	limit := int64(536870912)
 	want := &protocol.Setup{
-		NetworkMode: "bridge", RestartPolicy: "on-failure:5", RestartCount: 4, MemoryLimit: 536870912,
+		NetworkMode: "bridge", RestartPolicy: "on-failure:5", RestartCount: 4, MemoryLimit: &limit,
 		Ports: []protocol.Port{{Container: "5432/tcp", Host: "127.0.0.1:5432"}, {Container: "80/tcp", Host: "8080"}},
 		Mounts: []protocol.Mount{
 			{Type: "bind", Source: "/srv/token=[REDACTED]", Target: "/conf", ReadOnly: true},

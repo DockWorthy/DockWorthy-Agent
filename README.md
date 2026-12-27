@@ -40,7 +40,8 @@ host's token as a bearer token. It refuses a plain `http://` address unless you 
   by default, at most 64 KB) and, if the container has a health check, the check's command and
   its last three results (each at most 1 KB). They also carry how the container was set up: its
   published ports, mounts (host path or volume name, and the path in the container), network mode,
-  restart policy and count, and memory limit. Set `DW_SEND_SETUP=0` to leave that out.
+  restart policy and count, and memory limit. On the dashboard's Hosts page you choose which of
+  logs, ports, mounts and limits are sent.
 - **A request for commands** (`POST /v1/ingest/commands`) every 10 seconds, which is how the
   Recheck button on an alert or a dashboard tile reaches the agent. The answer names containers
   to look at again; the agent inspects each one and answers with an event that says how it is
@@ -80,7 +81,6 @@ and `DW_HOST_NAME` in `.env`.
 | `DW_HOST_NAME` | the machine's host name | Must match the name on the Hosts page. |
 | `DW_API_URL` | `https://api.dockworthy.dev` | Where to send reports. |
 | `DW_LOG_LINES` | `2000` | Log lines to send with an alert, at most 64 KB. `0` sends none. |
-| `DW_SEND_SETUP` | `1` | `0` leaves ports, mounts, network mode, restart policy and memory limit out of alerts. |
 | `DW_REMINDER_INTERVAL` | `24h` | How often to remind about a problem that persists. |
 | `DW_RECOVERED_AFTER` | `10m` | How long a container must run cleanly to count as recovered. |
 | `DW_STATE_FILE` | `/data/state.json` | Where open problems are saved. |

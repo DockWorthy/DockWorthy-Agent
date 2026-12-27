@@ -61,6 +61,18 @@ type Commands struct {
 	// Dismiss names containers whose problem someone deleted: the next
 	// failure is to be alerted on as if it were the first.
 	Dismiss []string `json:"dismiss,omitempty"`
+	// Send is what the user lets agents send with a failure (0.5.0 and later).
+	// Absent means nothing has changed.
+	Send *Send `json:"send,omitempty"`
+}
+
+// Send is what may go with a failure beyond the container's name, image, state
+// and exit code.
+type Send struct {
+	Logs   bool `json:"logs"`   // logs and health check results
+	Ports  bool `json:"ports"`  // published ports and network mode
+	Mounts bool `json:"mounts"` // mounted folders and volumes
+	Limits bool `json:"limits"` // restart policy and count, and memory limit
 }
 
 // Recheck asks the agent to look at a container again now and send an event
@@ -71,14 +83,15 @@ type Recheck struct {
 }
 
 // Setup is how a container was set up, where that helps explain a failure. It
-// never holds environment variables, the command or other labels.
+// never holds environment variables, the command or other labels. A field the
+// user chose not to send is null or absent; an empty list means there are none.
 type Setup struct {
-	Ports         []Port  `json:"ports,omitempty"` // published ports only
-	Mounts        []Mount `json:"mounts,omitempty"`
+	Ports         []Port  `json:"ports"` // published ports only
+	Mounts        []Mount `json:"mounts"`
 	NetworkMode   string  `json:"network_mode,omitempty"`
-	RestartPolicy string  `json:"restart_policy,omitempty"` // such as "unless-stopped" or "on-failure:3"
+	RestartPolicy string  `json:"restart_policy,omitempty"` // such as "no" or "on-failure:3"
 	RestartCount  int     `json:"restart_count,omitempty"`  // by the policy, since it was last started by hand
-	MemoryLimit   int64   `json:"memory_limit,omitempty"`   // bytes; 0 is no limit
+	MemoryLimit   *int64  `json:"memory_limit,omitempty"`   // bytes; 0 is no limit
 }
 
 // Port is a container port published on the host.

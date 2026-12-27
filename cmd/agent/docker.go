@@ -93,7 +93,7 @@ type inspected struct {
 			Name              string
 			MaximumRetryCount int
 		}
-		PortBindings map[string][]struct{ HostIp, HostPort string }
+		PortBindings map[string][]portBinding
 	}
 	Mounts []struct {
 		Type, Name, Source, Destination string
@@ -116,6 +116,8 @@ type inspected struct {
 		FinishedAt string
 	}
 }
+
+type portBinding struct{ HostIp, HostPort string }
 
 func (d *docker) inspect(ctx context.Context, id string) (inspected, error) {
 	var out inspected
